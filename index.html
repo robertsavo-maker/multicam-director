@@ -133,5 +133,114 @@ render=function(){withButtons();updateViews()};
 render();
 })();
 </script>
+</body><script>
+(function(){
+const shotTypes=['Wide Shot (WS)','Full Shot (FS)','Medium Shot (MS)','Medium Close-Up (MCU)','Close-Up (CU)','Extreme Close-Up (ECU)','Over-the-Shoulder (OTS)','Two-Shot','Cowboy Shot','Master Shot','Establishing Shot','Insert','Cutaway','Reaction Shot','Point of View (POV)','Tracking Shot','Pan / Tilt','Custom'];
+const movements=['Static','Pan Left','Pan Right','Tilt Up','Tilt Down','Dolly In','Dolly Out','Truck Left','Truck Right','Pedestal Up','Pedestal Down','Crane Up','Crane Down','Zoom In','Zoom Out','Tracking','Whip Pan','Handheld','Custom'];
+const framings=['Eye Level','High Angle','Low Angle','Profile','Front','Three-Quarter','Over-the-Shoulder','Clean Single','Dirty Single','Custom'];
+const baseRender=render;
+function addDesigner(){
+ const sections=document.querySelectorAll('#shots section');
+ data.shots.forEach((s,i)=>{
+  const section=sections[i+1];
+  if(!section)return;
+  const group=section.querySelector('.actions');
+  if(group){
+   group.innerHTML='';
+   shotTypes.forEach(t=>{
+    const b=document.createElement('button');
+    b.type='button';b.textContent=t;
+    b.style.background=s.shotType===t?'#059669':'#334155';
+    b.onclick=()=>{s.shotType=t;save();render()};
+    group.appendChild(b);
+   });
+  }
+  const heading=document.createElement('h3');
+  heading.textContent='Professional Shot Designer';
+  heading.style.marginTop='20px';
+  section.insertBefore(heading,section.querySelector('label'));
+  function field(label,key,values){
+   const l=document.createElement('label');l.textContent=label;
+   section.appendChild(l);
+   let el;
+   if(values){
+    el=document.createElement('select');
+    [''].concat(values).forEach(v=>{
+     const o=document.createElement('option');
+     o.value=v;o.textContent=v||'Select...';
+     el.appendChild(o);
+    });
+    if(s[key]&&!values.includes(s[key])){
+     const o=document.createElement('option');
+     o.value=s[key];o.textContent=s[key];el.appendChild(o);
+    }
+    el.value=s[key]||'';
+   }else{
+    el=document.createElement(key==='directorNotes'?'textarea':'input');
+    el.value=s[key]||'';
+    if(key==='directorNotes')el.placeholder='Action trigger, movement, timing, hold and cut instructions';
+   }
+   el.onchange=()=>{s[key]=el.value;save()};
+   section.appendChild(el);
+  }
+  const anchor=section.querySelector('button.danger');
+  const details=document.createElement('div');
+  details.className='designer-fields';
+  section.insertBefore(details,anchor);
+  const oldAppend=section.appendChild.bind(section);
+  section.appendChild=details.appendChild.bind(details);
+  field('Camera movement','movement',movements);
+  field('Framing / angle','framing',framings);
+  field('Camera operator','operatorName');
+  field('Lens / focal length','lens');
+  field('Camera position','cameraPosition');
+  field('Subject / actor','subject');
+  field('Action trigger / director instructions','directorNotes');
+  section.appendChild=oldAppend;
+ });
+}
+function details(s){
+ return [['Movement',s.movement],['Framing',s.framing],['Operator',s.operatorName],['Lens',s.lens],['Camera position',s.cameraPosition],['Subject',s.subject],['Director instructions',s.directorNotes]].filter(x=>x[1]);
+}
+function updateViews(){
+ const sorted=[...data.shots].sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
+ const cards=document.querySelectorAll('#schedule .card');
+ cards.forEach((card,i)=>{
+  const s=sorted[i];if(!s)return;
+  const extra=details(s);
+  if(!extra.length)return;
+  const div=document.createElement('div');
+  div.className='small';
+  extra.forEach(([k,v])=>{
+   const p=document.createElement('p');
+   const strong=document.createElement('strong');
+   strong.textContent=k+': ';
+   p.appendChild(strong);
+   p.appendChild(document.createTextNode(v));
+   div.appendChild(p);
+  });
+  card.appendChild(div);
+ });
+ const operatorCards=document.querySelectorAll('#operator .card');
+ let i=0;
+ [...new Set(data.shots.map(s=>s.camera))].forEach(c=>{
+  data.shots.filter(s=>s.camera===c).forEach(s=>{
+   const card=operatorCards[i++];if(!card)return;
+   const extra=details(s);
+   extra.forEach(([k,v])=>{
+    const p=document.createElement('p');
+    const strong=document.createElement('strong');
+    strong.textContent=k+': ';
+    p.appendChild(strong);
+    p.appendChild(document.createTextNode(v));
+    card.appendChild(p);
+   });
+  });
+ });
+}
+render=function(){baseRender();addDesigner();updateViews()};
+render();
+})();
+</script>
 </body>
 </html>
