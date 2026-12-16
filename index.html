@@ -67,5 +67,71 @@ function exportProject(){const blob=new Blob([JSON.stringify(data,null,2)],{type
 function importProject(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.scenes)||!Array.isArray(d.shots))throw Error('Invalid backup');if(confirm('Replace current project with this backup?')){data=d;save();render()}}catch(e){alert('Invalid backup file')}};r.readAsText(f)}
 render();save();
 </script>
+  <script>
+(function(){
+const types=['Wide Shot (WS)','Medium Shot (MS)','Close-Up (CU)','Extreme Close-Up (ECU)','Over-the-Shoulder (OTS)','Two-Shot','Tracking Shot','Pan / Tilt','Custom'];
+const oldRender=render;
+function addShotButtons(){
+ const sections=document.querySelectorAll('#shots section');
+ data.shots.forEach((shot,i)=>{
+  const section=sections[i+1];
+  if(!section)return;
+  const label=document.createElement('label');
+  label.textContent='Choose shot type';
+  const group=document.createElement('div');
+  group.className='actions';
+  group.style.margin='10px 0 16px';
+  const current=shot.shotType||'';
+  types.forEach(type=>{
+   const b=document.createElement('button');
+   b.type='button';
+   b.textContent=type;
+   b.style.background=current===type?'#059669':'#334155';
+   b.onclick=()=>{
+    shot.shotType=type;
+    save();
+    render();
+   };
+   group.appendChild(b);
+  });
+  const description=section.querySelector('textarea');
+  if(description){
+   const descriptionLabel=description.previousElementSibling;
+   section.insertBefore(label,descriptionLabel);
+   section.insertBefore(group,descriptionLabel);
+  }
+ });
+}
+render=function(){oldRender();addShotButtons()};
+const oldEditShot=editShot;
+editShot=function(id,k,v){oldEditShot(id,k,v)};
+const oldSceneName=sceneName;
+function typeText(s){return s.shotType?(s.shotType+' — '):''}
+const observer=new MutationObserver(()=>{});
+render();
+const originalSchedule=document.getElementById('schedule');
+const originalOperator=document.getElementById('operator');
+function updateViews(){
+ const cards=originalSchedule.querySelectorAll('.card');
+ const sorted=[...data.shots].sort((a,b)=>a.time.localeCompare(b.time));
+ cards.forEach((card,i)=>{
+  const s=sorted[i];if(!s||!s.shotType)return;
+  const p=card.querySelectorAll('p')[1];
+  if(p)p.textContent=typeText(s)+s.description;
+ });
+ const operatorCards=originalOperator.querySelectorAll('.card');
+ let index=0;
+ [...new Set(data.shots.map(s=>s.camera))].forEach(c=>{
+  data.shots.filter(s=>s.camera===c).forEach(s=>{
+   const card=operatorCards[index++];
+   if(card&&s.shotType)card.insertBefore(document.createTextNode(s.shotType+' — '),card.firstChild);
+  });
+ });
+}
+const withButtons=render;
+render=function(){withButtons();updateViews()};
+render();
+})();
+</script>
 </body>
 </html>
