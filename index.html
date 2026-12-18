@@ -40,7 +40,18 @@ label{font-weight:bold}
 <div id="schedule" class="hidden"></div>
 <div id="operator" class="hidden"></div>
 <div id="project" class="hidden"></div> 
-<div id="director" class="hidden"></div>
+<div id="director" class="hidden">
+  <section>
+    <h2>Director Control</h2>
+    <div class="actions">
+      <button onclick="directorCue('Standby')">Standby</button>
+      <button onclick="directorCue('Ready')">Ready</button>
+      <button onclick="directorCue('Take')">Take</button>
+      <button onclick="directorCue('Cut')">Cut</button>
+    </div>
+    <p id="directorStatus">Awaiting cue</p>
+  </section>
+</div>
 </main>
 <script>
 const KEY='multicam-director-v1';
