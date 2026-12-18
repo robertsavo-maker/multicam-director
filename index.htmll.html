@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MultiCam Director</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#f1f5f9;font:16px Arial,sans-serif}
+header{background:#19283d;padding:18px}
+h1{font-size:23px;margin:0 0 6px}
+nav{display:flex;gap:7px;overflow-x:auto;padding:12px;background:#152238}
+button{background:#2563eb;color:white;border:0;border-radius:8px;padding:12px;font-size:15px;cursor:pointer}
+nav button{white-space:nowrap}
+main{padding:16px;max-width:1000px;margin:auto}
+section{background:#1d2c40;padding:16px;border-radius:12px;margin-bottom:14px}
+input,textarea,select{display:block;width:100%;padding:11px;margin:8px 0 14px;background:#f8fafc;color:#111;border:0;border-radius:6px;font:16px Arial}
+textarea{min-height:100px}
+label{font-weight:bold}
+.card{border:1px solid #52627b;padding:12px;border-radius:8px;margin:10px 0}
+.small{font-size:13px;color:#b9c9dc}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.danger{background:#9f3030}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><h1>MultiCam Director</h1><div>Director's production workspace</div><div class="small" id="status">Ready</div></header>
+<nav>
+<button onclick="show('script')">Script</button>
+<button onclick="show('shots')">Camera Shots</button>
+<button onclick="show('schedule')">Schedule</button>
+<button onclick="show('operator')">Operator</button>
+<button onclick="show('project')">Project & Save</button> 
+<button onclick="show('director')">Director Control</button> 
+</nav>
+<main>
+<div id="script"></div>
+<div id="shots" class="hidden"></div>
+<div id="schedule" class="hidden"></div>
+<div id="operator" class="hidden"></div>
+<div id="project" class="hidden"></div> 
+<div id="director" class="hidden">
+  <section>
+    <h2>Director Control</h2>
+    <div class="actions">
+      <button onclick="directorCue('Standby')">Standby</button>
+      <button onclick="directorCue('Ready')">Ready</button>
+      <button onclick="directorCue('Take')">Take</button>
+      <button onclick="directorCue('Cut')">Cut</button>
+    </div>
+<label for="directorCamera">Select Camera</label><select id="directorCamera"><option>Camera 1</option><option>Camera 2</option><option>Camera 3</option><option>Camera 4</option></select>
+
+    <p id="directorStatus">Awaiting cue</p>
+  </section>
+</div>
+</main>
+<script>
+const KEY='multicam-director-v1';
+let data={name:'Untitled Production',scenes:[],shots:[]};
+try{const saved=localStorage.getItem(KEY);if(saved)data=JSON.parse(saved)}catch(e){alert('Could not read saved project')}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('status').textContent='Saved on this browser'}catch(e){alert('Local save failed. Export a backup.')}}
+function show(id){for(const x of ['script','shots','schedule','operator','project','director'] )document.getElementById(x).classList.toggle('hidden',x!==id);render()} 
+function directorCue(cue) {
+  document.getElementById('directorStatus').textContent = 'Current cue: ' + document.getElementById('directorCamera').value + ' — ' + cue;
+}
+function addScene(){data.scenes.push({id:Date.now(),title:'New scene',text:''});save();render()}
+function editScene(id,k,v){const s=data.scenes.find(x=>x.id===id);if(s){s[k]=v;save()}}
+function deleteScene(id){if(!confirm('Delete this scene?'))return;data.scenes=data.scenes.filter(x=>x.id!==id);data.shots=data.shots.filter(x=>x.scene!==id);save();render()}
+function addShot(){data.shots.push({id:Date.now(),scene:data.scenes[0]?.id||0,camera:'1',description:'',duration:5,time:'09:00',status:'Planned'});save();render()}
+function editShot(id,k,v){const s=data.shots.find(x=>x.id===id);if(s){s[k]=k==='scene'?Number(v):v;save();if(k==='scene'||k==='camera'||k==='status')render()}}
+function deleteShot(id){if(!confirm('Delete shot?'))return;data.shots=data.shots.filter(x=>x.id!==id);save();render()}
+function sceneName(id){return data.scenes.find(s=>s.id===id)?.title||'Unassigned'}
+function render(){
+document.getElementById('script').innerHTML='<section><h2>Script and Scenes</h2><button onclick="addScene()">+ Add Scene</button></section>'+data.scenes.map(s=>'<section><label>Scene title</label><input value="'+esc(s.title)+'" onchange="editScene('+s.id+',\'title\',this.value)"><label>Script</label><textarea onchange="editScene('+s.id+',\'text\',this.value)">'+esc(s.text)+'</textarea><button class="danger" onclick="deleteScene('+s.id+')">Delete Scene</button></section>').join('');
+const options=data.scenes.map(s=>'<option value="'+s.id+'">'+esc(s.title)+'</option>').join('');
+document.getElementById('shots').innerHTML='<section><h2>Camera Shot Editor</h2><button onclick="addShot()">+ Add Shot</button></section>'+data.shots.map(s=>'<section><label>Scene</label><select onchange="editShot('+s.id+',\'scene\',this.value)">'+data.scenes.map(x=>'<option value="'+x.id+'" '+(x.id===s.scene?'selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select><label>Camera number</label><input value="'+esc(s.camera)+'" onchange="editShot('+s.id+',\'camera\',this.value)"><label>Shot description</label><textarea onchange="editShot('+s.id+',\'description\',this.value)">'+esc(s.description)+'</textarea><label>Duration (minutes)</label><input type="number" min="0" value="'+esc(s.duration)+'" onchange="editShot('+s.id+',\'duration\',this.value)"><label>Filming time</label><input type="time" value="'+esc(s.time)+'" onchange="editShot('+s.id+',\'time\',this.value)"><label>Status</label><select onchange="editShot('+s.id+',\'status\',this.value)">'+['Planned','Ready','Completed'].map(v=>'<option '+(s.status===v?'selected':'')+'>'+v+'</option>').join('')+'</select><button class="danger" onclick="deleteShot('+s.id+')">Delete Shot</button></section>').join('');
+const sorted=[...data.shots].sort((a,b)=>a.time.localeCompare(b.time));
+document.getElementById('schedule').innerHTML='<section><h2>Shooting Schedule</h2><p class="small">Ordered by filming time. Edit times in Camera Shots.</p>'+sorted.map(s=>'<div class="card"><b>'+esc(s.time)+' — Camera '+esc(s.camera)+'</b><p>'+esc(sceneName(s.scene))+'</p><p>'+esc(s.description)+'</p><span>'+esc(s.duration)+' min · '+esc(s.status)+'</span></div>').join('')+'</section>';
+document.getElementById('operator').innerHTML='<section><h2>Camera Operator View</h2><p class="small">Read-only view on this tablet. Remote operator connections are not enabled.</p>'+[...new Set(data.shots.map(s=>s.camera))].map(c=>'<h3>Camera '+esc(c)+'</h3>'+data.shots.filter(s=>s.camera===c).map(s=>'<div class="card">'+esc(sceneName(s.scene))+' — '+esc(s.description)+'<p>'+esc(s.status)+'</p></div>').join('')).join('')+'</section>';
+document.getElementById('project').innerHTML='<section><h2>Project & Backup</h2><label>Production name</label><input value="'+esc(data.name)+'" onchange="data.name=this.value;save()"><div class="actions"><button onclick="save()">Save Now</button><button onclick="exportProject()">Export Backup</button><button onclick="document.getElementById(\'importFile\').click()">Import Backup</button></div><input id="importFile" type="file" accept=".json,application/json" onchange="importProject(this)"><p class="small">Local saving works only in this browser on this device. Export backups regularly. Clearing browser data may erase local work.</p></section>';
+}
+function exportProject(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='multicam-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function importProject(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.scenes)||!Array.isArray(d.shots))throw Error('Invalid backup');if(confirm('Replace current project with this backup?')){data=d;save();render()}}catch(e){alert('Invalid backup file')}};r.readAsText(f)}
+render();save();
+</script>
+  <script>
+(function(){
+const types=['Wide Shot (WS)','Medium Shot (MS)','Close-Up (CU)','Extreme Close-Up (ECU)','Over-the-Shoulder (OTS)','Two-Shot','Tracking Shot','Pan / Tilt','Custom'];
+const oldRender=render;
+function addShotButtons(){
+ const sections=document.querySelectorAll('#shots section');
+ data.shots.forEach((shot,i)=>{
+  const section=sections[i+1];
+  if(!section)return;
+  const label=document.createElement('label');
+  label.textContent='Choose shot type';
+  const group=document.createElement('div');
+  group.className='actions';
+  group.style.margin='10px 0 16px';
+  const current=shot.shotType||'';
+  types.forEach(type=>{
+   const b=document.createElement('button');
+   b.type='button';
+   b.textContent=type;
+   b.style.background=current===type?'#059669':'#334155';
+   b.onclick=()=>{
+    shot.shotType=type;
+    save();
+    render();
+   };
+   group.appendChild(b);
+  });
+  const description=section.querySelector('textarea');
+  if(description){
+   const descriptionLabel=description.previousElementSibling;
+   section.insertBefore(label,descriptionLabel);
+   section.insertBefore(group,descriptionLabel);
+  }
+ });
+}
+render=function(){oldRender();addShotButtons()};
+const oldEditShot=editShot;
+editShot=function(id,k,v){oldEditShot(id,k,v)};
+const oldSceneName=sceneName;
+function typeText(s){return s.shotType?(s.shotType+' — '):''}
+const observer=new MutationObserver(()=>{});
+render();
+const originalSchedule=document.getElementById('schedule');
+const originalOperator=document.getElementById('operator');
+function updateViews(){
+ const cards=originalSchedule.querySelectorAll('.card');
+ const sorted=[...data.shots].sort((a,b)=>a.time.localeCompare(b.time));
+ cards.forEach((card,i)=>{
+  const s=sorted[i];if(!s||!s.shotType)return;
+  const p=card.querySelectorAll('p')[1];
+  if(p)p.textContent=typeText(s)+s.description;
+ });
+ const operatorCards=originalOperator.querySelectorAll('.card');
+ let index=0;
+ [...new Set(data.shots.map(s=>s.camera))].forEach(c=>{
+  data.shots.filter(s=>s.camera===c).forEach(s=>{
+   const card=operatorCards[index++];
+   if(card&&s.shotType)card.insertBefore(document.createTextNode(s.shotType+' — '),card.firstChild);
+  });
+ });
+}
+const withButtons=render;
+render=function(){withButtons();updateViews()};
+render();
+})();
+</script>
+</body><script>
+(function(){
+const shotTypes=['Wide Shot (WS)','Full Shot (FS)','Medium Shot (MS)','Medium Close-Up (MCU)','Close-Up (CU)','Extreme Close-Up (ECU)','Over-the-Shoulder (OTS)','Two-Shot','Cowboy Shot','Master Shot','Establishing Shot','Insert','Cutaway','Reaction Shot','Point of View (POV)','Tracking Shot','Pan / Tilt','Custom'];
+const movements=['Static','Pan Left','Pan Right','Tilt Up','Tilt Down','Dolly In','Dolly Out','Truck Left','Truck Right','Pedestal Up','Pedestal Down','Crane Up','Crane Down','Zoom In','Zoom Out','Tracking','Whip Pan','Handheld','Custom'];
+const framings=['Eye Level','High Angle','Low Angle','Profile','Front','Three-Quarter','Over-the-Shoulder','Clean Single','Dirty Single','Custom'];
+const baseRender=render;
+function addDesigner(){
+ const sections=document.querySelectorAll('#shots section');
+ data.shots.forEach((s,i)=>{
+  const section=sections[i+1];
+  if(!section)return;
+  const group=section.querySelector('.actions');
+  if(group){
+   group.innerHTML='';
+   shotTypes.forEach(t=>{
+    const b=document.createElement('button');
+    b.type='button';b.textContent=t;
+    b.style.background=s.shotType===t?'#059669':'#334155';
+    b.onclick=()=>{s.shotType=t;save();render()};
+    group.appendChild(b);
+   });
+  }
+  const heading=document.createElement('h3');
+  heading.textContent='Professional Shot Designer';
+  heading.style.marginTop='20px';
+  section.insertBefore(heading,section.querySelector('label'));
+  function field(label,key,values){
+   const l=document.createElement('label');l.textContent=label;
+   section.appendChild(l);
+   let el;
+   if(values){
+    el=document.createElement('select');
+    [''].concat(values).forEach(v=>{
+     const o=document.createElement('option');
+     o.value=v;o.textContent=v||'Select...';
+     el.appendChild(o);
+    });
+    if(s[key]&&!values.includes(s[key])){
+     const o=document.createElement('option');
+     o.value=s[key];o.textContent=s[key];el.appendChild(o);
+    }
+    el.value=s[key]||'';
+   }else{
+    el=document.createElement(key==='directorNotes'?'textarea':'input');
+    el.value=s[key]||'';
+    if(key==='directorNotes')el.placeholder='Action trigger, movement, timing, hold and cut instructions';
+   }
+   el.onchange=()=>{s[key]=el.value;save()};
+   section.appendChild(el);
+  }
+  const anchor=section.querySelector('button.danger');
+  const details=document.createElement('div');
+  details.className='designer-fields';
+  section.insertBefore(details,anchor);
+  const oldAppend=section.appendChild.bind(section);
+  section.appendChild=details.appendChild.bind(details);
+  field('Camera movement','movement',movements);
+  field('Framing / angle','framing',framings);
+  field('Camera operator','operatorName');
+  field('Lens / focal length','lens');
+  field('Camera position','cameraPosition');
+  field('Subject / actor','subject');
+  field('Action trigger / director instructions','directorNotes');
+  section.appendChild=oldAppend;
+ });
+}
+function details(s){
+ return [['Movement',s.movement],['Framing',s.framing],['Operator',s.operatorName],['Lens',s.lens],['Camera position',s.cameraPosition],['Subject',s.subject],['Director instructions',s.directorNotes]].filter(x=>x[1]);
+}
+function updateViews(){
+ const sorted=[...data.shots].sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
+ const cards=document.querySelectorAll('#schedule .card');
+ cards.forEach((card,i)=>{
+  const s=sorted[i];if(!s)return;
+  const extra=details(s);
+  if(!extra.length)return;
+  const div=document.createElement('div');
+  div.className='small';
+  extra.forEach(([k,v])=>{
+   const p=document.createElement('p');
+   const strong=document.createElement('strong');
+   strong.textContent=k+': ';
+   p.appendChild(strong);
+   p.appendChild(document.createTextNode(v));
+   div.appendChild(p);
+  });
+  card.appendChild(div);
+ });
+ const operatorCards=document.querySelectorAll('#operator .card');
+ let i=0;
+ [...new Set(data.shots.map(s=>s.camera))].forEach(c=>{
+  data.shots.filter(s=>s.camera===c).forEach(s=>{
+   const card=operatorCards[i++];if(!card)return;
+   const extra=details(s);
+   extra.forEach(([k,v])=>{
+    const p=document.createElement('p');
+    const strong=document.createElement('strong');
+    strong.textContent=k+': ';
+    p.appendChild(strong);
+    p.appendChild(document.createTextNode(v));
+    card.appendChild(p);
+   });
+  });
+ });
+}
+render=function(){baseRender();addDesigner();updateViews()};
+render();
+})();
+</script>
+</body>
+</html>
